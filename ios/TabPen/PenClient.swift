@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import UIKit
+import ImageIO
 
 struct PenSample {
     var phase: Int      // 0 hover, 1 down, 2 move, 3 up, 4 cancel
@@ -37,6 +38,21 @@ final class PenClient: ObservableObject {
     @Published var usbArmed = true       // false sesudah user pencet Putus di mode USB
 
     var onUSBStreamFrame: ((UIImage) -> Void)?
+    private let frameLock = NSLock()
+    private var frameBusy = false
+
+    static func decodeJPEG(_ data: Data, maxPixel: Int) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else {
+            return nil
+        }
+        return UIImage(cgImage: cg)
+    }
     private let usb = USBServer()
 
     private var fd: Int32 = -1
@@ -103,8 +119,27 @@ final class PenClient: ObservableObject {
             }
         }
         usb.onStreamFrame = { [weak self] jpeg in
-            guard let self, let img = UIImage(data: jpeg) else { return }
-            DispatchQueue.main.async { self.onUSBStreamFrame?(img) }
+            // Decode di background dan buang frame kalau yang sebelumnya
+            // belum selesai ditampilkan. Frame yang numpuk di antrean
+            // utama bikin memori meledak sampai iPad respring.
+            guard let self else { return }
+            self.frameLock.lock()
+            if self.frameBusy {
+                self.frameLock.unlock()
+                return
+            }
+            self.frameBusy = true
+            self.frameLock.unlock()
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+                let img = Self.decodeJPEG(jpeg, maxPixel: 1920)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if let img { self.onUSBStreamFrame?(img) }
+                    self.frameLock.lock()
+                    self.frameBusy = false
+                    self.frameLock.unlock()
+                }
+            }
         }
         usb.start()
         openSocket()
@@ -247,7 +282,7 @@ final class PenClient: ObservableObject {
             send(pkt, ip: hostIP, port: hostPort)
         }
         sentCounter += samples.count
-        if Date().timeIntervalSince(lastPressurePublish) > 0.1 {
+        if Date().timeIntervalSince(lastPressurePublish) > 0.25 {
             lastPressurePublish = Date()
             lastPressure = samples.last?.p ?? 0
         }

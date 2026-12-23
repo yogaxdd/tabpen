@@ -131,8 +131,9 @@ final class USBServer {
     private func sendAll(fd: Int32, data: [UInt8]) {
         var sent = 0
         while sent < data.count {
-            let n = data.withUnsafeBufferPointer { bp in
-                send(fd, bp.baseAddress! + sent, data.count - sent, 0)
+            let n = data.withUnsafeBufferPointer { bp -> Int in
+                guard let base = bp.baseAddress else { return -1 }
+                return send(fd, base + sent, data.count - sent, 0)
             }
             if n <= 0 { return }
             sent += n

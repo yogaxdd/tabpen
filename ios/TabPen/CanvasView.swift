@@ -59,6 +59,8 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
     private var streamTask: URLSessionDataTask?
     private var streamURLString = ""
     private var streamBuffer = Data()
+    private var latestJPEG: Data?
+    private var decodingFrame = false
     private lazy var streamSession = URLSession(
         configuration: .default, delegate: self, delegateQueue: nil)
 
@@ -193,11 +195,20 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
         let eoi = Data([0xFF, 0xD9])
         while let start = streamBuffer.range(of: soi),
               let end = streamBuffer.range(of: eoi, in: start.upperBound..<streamBuffer.count) {
-            let jpeg = streamBuffer.subdata(in: start.lowerBound..<end.upperBound)
+            latestJPEG = streamBuffer.subdata(in: start.lowerBound..<end.upperBound)
             streamBuffer.removeSubrange(0..<end.upperBound)
-            if let img = UIImage(data: jpeg) {
-                DispatchQueue.main.async { [weak self] in
-                    self?.imageView.image = img
+        }
+        // Hanya frame terakhir yang didecode, di background. Frame lama
+        // dibuang, bukan ditumpuk sampai memori iPad habis.
+        if let jpeg = latestJPEG, !decodingFrame {
+            decodingFrame = true
+            latestJPEG = nil
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+                let img = PenClient.decodeJPEG(jpeg, maxPixel: 1920)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.decodingFrame = false
+                    if let img { self.imageView.image = img }
                 }
             }
         }
@@ -357,8 +368,12 @@ final class TrailView: UIView {
     func addSegment(from: CGPoint, to: CGPoint, width: CGFloat) {
         clearWork?.cancel()
         segments.append((from, to, width))
-        if segments.count > 600 { segments.removeFirst(segments.count - 600) }
-        setNeedsDisplay()
+        if segments.count > 240 { segments.removeFirst(segments.count - 240) }
+        // Gambar ulang hanya area segmen baru, bukan seluruh layar.
+        let dirty = CGRect(x: min(from.x, to.x), y: min(from.y, to.y),
+                           width: abs(to.x - from.x), height: abs(to.y - from.y))
+            .insetBy(dx: -12, dy: -12)
+        setNeedsDisplay(dirty)
     }
 
     func clearAfter(delay: TimeInterval) {
