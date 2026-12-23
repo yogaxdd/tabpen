@@ -143,9 +143,19 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
 
     // MARK: - Stream (mode Cintiq, MJPEG)
 
+    private var lastStreamKey = ""
+
     func refreshStream() {
+        // Dipanggil tiap SwiftUI update (HUD berubah terus). Hanya setup
+        // ulang kalau transport/mode beneran berubah, kalau tidak gambar
+        // layar dikosongkan berulang dan kelihatan kedip-kedip.
         if client?.transport == "USB" {
-            stopStream()
+            let key = "usb-\(mode.rawValue)"
+            guard key != lastStreamKey else { return }
+            lastStreamKey = key
+            streamTask?.cancel()
+            streamTask = nil
+            streamURLString = nil
             imageView.isHidden = mode != .cintiq
             client?.onUSBStreamFrame = { [weak self] img in
                 self?.imageView.image = img
@@ -153,6 +163,7 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
             client?.sendMode(cintiq: mode == .cintiq)
             return
         }
+        lastStreamKey = ""
         guard mode == .cintiq, let url = client?.streamURL else {
             stopStream()
             return
