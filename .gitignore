@@ -1,0 +1,6 @@
+TabPen.exe
+tabpen.log
+*.ipa
+build/
+Payload/
+.DS_Store
