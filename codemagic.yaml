@@ -1,0 +1,30 @@
+# Codemagic: jalur cadangan build IPA unsigned kalau runner Mac GitHub
+# lagi langka. Hubungkan repo ini di codemagic.io, lalu Start new build
+# workflow "tabpen-ios". Artifact TabPen-unsigned.ipa bisa diunduh dari
+# halaman build-nya.
+workflows:
+  tabpen-ios:
+    name: TabPen unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 20
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build unsigned
+        script: |
+          xcodebuild -project ios/TabPen.xcodeproj \
+            -scheme TabPen \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/TabPen.app Payload/
+          zip -r TabPen-unsigned.ipa Payload
+          ls -lh TabPen-unsigned.ipa
+    artifacts:
+      - TabPen-unsigned.ipa
