@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 //go:embed client.html
 var clientHTML string
@@ -120,6 +120,9 @@ func main() {
 	fmt.Printf("     (di PC sendiri: http://localhost:%d/?k=%s)\n", *port, token)
 	fmt.Println("3. Kalau Windows Firewall nanya, pilih Allow / Izinkan (Private).")
 	fmt.Println()
+	fmt.Println("USB (paling smooth): colok iPad pakai kabel data, buka app TabPen")
+	fmt.Println("di iPad, pilih mode USB. PC nyambung sendiri lewat kabel.")
+	fmt.Println()
 	fmt.Println("Mode Intuos = gambar di iPad, lihat monitor PC.")
 	fmt.Println("Mode Cintiq = layar PC tampil di iPad, gambar di atasnya.")
 	fmt.Println("Tekan Ctrl+C buat berhenti. Log juga ditulis ke tabpen.log.")
@@ -127,6 +130,7 @@ func main() {
 
 	go s.serveUDP()
 	go s.discoveryLoop()
+	go s.usbLoop()
 
 	log.Printf("TabPen v%s jalan di port %d, layar %dx%d, PIN app %s", version, *port, sw, sh, pin)
 	srv := &http.Server{Handler: mux}

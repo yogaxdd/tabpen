@@ -137,18 +137,8 @@ func (s *server) handleUDP(pkt []byte, ip string, sw, sh int, reply func([]byte)
 		count := int(pkt[9])
 		off := 10
 		for i := 0; i < count && off+10 <= n; i++ {
-			samp := pkt[off : off+10]
+			s.injectEvent(parseSampleBytes(pkt[off:off+10]), sw, sh)
 			off += 10
-			ev := PenEvent{
-				Phase: int(samp[0]),
-				X:     float64(binary.LittleEndian.Uint16(samp[1:3])) / 65535,
-				Y:     float64(binary.LittleEndian.Uint16(samp[3:5])) / 65535,
-				P:     float64(binary.LittleEndian.Uint16(samp[5:7])) / 65535,
-				TX:    float64(int8(samp[7])),
-				TY:    float64(int8(samp[8])),
-				Btn:   int(samp[9]),
-			}
-			s.injectEvent(ev, sw, sh)
 		}
 
 	case 'I': // ping
@@ -179,4 +169,18 @@ func (s *server) sessionOK(session uint32, ip string) bool {
 	defer s.sessMu.Unlock()
 	owner, ok := s.sessions[session]
 	return ok && owner == ip
+}
+
+// parseSampleBytes mem-parse satu sampel pencil 10 byte:
+// phase u8, x u16, y u16, p u16, tiltX i8, tiltY i8, btn u8 (x/y/p 0..65535).
+func parseSampleBytes(samp []byte) PenEvent {
+	return PenEvent{
+		Phase: int(samp[0]),
+		X:     float64(binary.LittleEndian.Uint16(samp[1:3])) / 65535,
+		Y:     float64(binary.LittleEndian.Uint16(samp[3:5])) / 65535,
+		P:     float64(binary.LittleEndian.Uint16(samp[5:7])) / 65535,
+		TX:    float64(int8(samp[7])),
+		TY:    float64(int8(samp[8])),
+		Btn:   int(samp[9]),
+	}
 }

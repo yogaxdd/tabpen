@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 struct PenSample {
     var phase: Int      // 0 hover, 1 down, 2 move, 3 up, 4 cancel
@@ -32,6 +33,11 @@ final class PenClient: ObservableObject {
     @Published var pingMs: Int?
     @Published var lastPressure: Double = 0
     @Published var eventsPerSec = 0
+    @Published var transport = "Wi-Fi"   // "Wi-Fi" atau "USB"
+    @Published var usbArmed = true       // false sesudah user pencet Putus di mode USB
+
+    var onUSBStreamFrame: ((UIImage) -> Void)?
+    private let usb = USBServer()
 
     private var fd: Int32 = -1
     private var hostIP = ""
@@ -56,6 +62,19 @@ final class PenClient: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        usb.onPenFrame = { [weak self] pkt in self?.handleUSBFrame(pkt) }
+        usb.onPenDisconnect = { [weak self] in
+            DispatchQueue.main.async {
+                guard let self, self.transport == "USB" else { return }
+                self.connected = false
+                self.pingMs = nil
+            }
+        }
+        usb.onStreamFrame = { [weak self] jpeg in
+            guard let self, let img = UIImage(data: jpeg) else { return }
+            DispatchQueue.main.async { self.onUSBStreamFrame?(img) }
+        }
+        usb.start()
         openSocket()
         startReceiver()
         discover()
@@ -110,10 +129,16 @@ final class PenClient: ObservableObject {
             return
         }
         pingSentAt = Date()
-        var pkt: [UInt8] = [0x49] // 'I'
-        pkt.appendLE(session)
-        pkt.appendLE(UInt64(Date().timeIntervalSince1970 * 1000))
-        send(pkt, ip: hostIP, port: hostPort)
+        if transport == "USB" {
+            var pkt: [UInt8] = [0x49] // 'I'
+            pkt.appendLE(UInt64(Date().timeIntervalSince1970 * 1000))
+            usb.sendPen(payload: pkt)
+        } else {
+            var pkt: [UInt8] = [0x49] // 'I'
+            pkt.appendLE(session)
+            pkt.appendLE(UInt64(Date().timeIntervalSince1970 * 1000))
+            send(pkt, ip: hostIP, port: hostPort)
+        }
     }
 
     // MARK: - Discovery & connect
@@ -135,7 +160,17 @@ final class PenClient: ObservableObject {
         }
     }
 
+    func armUSB() { usbArmed = true }
+
     func disconnect(reason: String? = nil) {
+        if transport == "USB" {
+            usbArmed = false
+            usb.closePen()
+            connected = false
+            pingMs = nil
+            if let reason { errorMessage = reason }
+            return
+        }
         if connected {
             var pkt: [UInt8] = [0x42] // 'B'
             pkt.appendLE(session)
@@ -151,12 +186,19 @@ final class PenClient: ObservableObject {
 
     // MARK: - Pen
 
+    func sendMode(cintiq: Bool) {
+        guard transport == "USB", connected else { return }
+        usb.sendPen(payload: [0x4D, cintiq ? 1 : 0]) // 'M'
+    }
+
     func send(samples: [PenSample]) {
         guard connected, !samples.isEmpty else { return }
-        seq &+= 1
         var pkt: [UInt8] = [0x50] // 'P'
-        pkt.appendLE(session)
-        pkt.appendLE(seq)
+        if transport != "USB" {
+            seq &+= 1
+            pkt.appendLE(session)
+            pkt.appendLE(seq)
+        }
         pkt.append(UInt8(min(samples.count, 255)))
         for s in samples.prefix(255) {
             pkt.append(UInt8(s.phase))
@@ -167,7 +209,11 @@ final class PenClient: ObservableObject {
             pkt.append(UInt8(bitPattern: Int8(clamp(s.tiltY, -90, 90))))
             pkt.append(UInt8(s.btn))
         }
-        send(pkt, ip: hostIP, port: hostPort)
+        if transport == "USB" {
+            usb.sendPen(payload: pkt)
+        } else {
+            send(pkt, ip: hostIP, port: hostPort)
+        }
         sentCounter += samples.count
         if Date().timeIntervalSince(lastPressurePublish) > 0.1 {
             lastPressurePublish = Date()
@@ -207,6 +253,7 @@ final class PenClient: ObservableObject {
                 self.screenW = w
                 self.screenH = h
                 self.token = tok
+                self.transport = "Wi-Fi"
                 self.connected = true
                 self.connecting = false
                 self.errorMessage = nil
@@ -216,6 +263,39 @@ final class PenClient: ObservableObject {
             DispatchQueue.main.async { [weak self] in
                 self?.connecting = false
                 self?.errorMessage = "PIN salah. Lihat PIN 4 digit di jendela TabPen di PC."
+            }
+        case 0x4F: // 'O' pong
+            let ms = Int(Date().timeIntervalSince(pingSentAt) * 1000)
+            DispatchQueue.main.async { [weak self] in
+                self?.pingMs = max(0, ms)
+                self?.lastPong = Date()
+            }
+        default:
+            break
+        }
+    }
+
+    // MARK: - USB frames
+
+    private func handleUSBFrame(_ pkt: [UInt8]) {
+        guard let kind = pkt.first else { return }
+        switch kind {
+        case 0x57: // 'W' welcome dari host lewat kabel
+            guard pkt.count >= 5 else { return }
+            let w = Int(pkt.readLE16(at: 1))
+            let h = Int(pkt.readLE16(at: 3))
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.usbArmed else {
+                    self?.usb.closePen()
+                    return
+                }
+                self.screenW = w
+                self.screenH = h
+                self.transport = "USB"
+                self.connected = true
+                self.connecting = false
+                self.errorMessage = nil
+                self.lastPong = Date()
             }
         case 0x4F: // 'O' pong
             let ms = Int(Date().timeIntervalSince(pingSentAt) * 1000)

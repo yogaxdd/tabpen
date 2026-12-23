@@ -1,13 +1,18 @@
-# TabPen v0.2.0
+# TabPen v0.3.0
 
 iPad jadi drawing tablet buat PC Windows. Dua mode dalam satu aplikasi:
 
 - **Mode Intuos** — layar iPad kosong (grid), tangan gambar di iPad, mata lihat monitor PC.
 - **Mode Cintiq** — layar PC tampil di iPad, gambar langsung di atasnya.
 
-v0.2 adalah **aplikasi native iPad** (`.ipa`, install lewat SideStore) + host `TabPen.exe` di PC.
-Data pencil dikirim lewat UDP biner langsung dari iOS, jadi jauh lebih ringan dan cepat
-daripada versi Safari v0.1. Jalur Safari masih ada sebagai cadangan tanpa install.
+v0.3 adalah **aplikasi native iPad** (`.ipa`, install lewat SideStore) + host `TabPen.exe` di PC,
+dengan dua jalur koneksi:
+
+- **USB (kabel, paling smooth)** — PC nyambung ke app iPad lewat tunnel usbmux Apple,
+  data pencil dan stream layar jalan di kabel, tanpa Wi-Fi dan tanpa PIN.
+- **Wi-Fi** — discovery otomatis + PIN, data pencil lewat UDP biner.
+
+Jalur Safari masih ada sebagai cadangan tanpa install.
 
 ## Cara pakai
 
@@ -17,7 +22,10 @@ daripada versi Safari v0.1. Jalur Safari masih ada sebagai cadangan tanpa instal
    - Jendela TabPen menampilkan **PIN 4 digit** buat app iPad.
 2. Di iPad: install `TabPen-unsigned.ipa` lewat **SideStore** (sama kayak CodePad/ValoStore,
    refresh 7 hari berlaku). Pertama kali buka, iOS nanya izin **Local Network → Allow**.
-3. App otomatis nemu PC di Wi-Fi yang sama. Pilih PC-nya, masukin PIN, **Hubungkan**.
+3. **USB**: colok iPad ke PC pakai kabel data, buka app TabPen (mode USB), PC nyambung
+   sendiri. Kalau iPad nanya Trust This Computer, pilih Trust. Di PC, app Apple Devices
+   (atau iTunes) harus terinstall biar layanan USB Apple jalan.
+   **Wi-Fi**: app otomatis nemu PC di Wi-Fi yang sama, pilih PC-nya, masukin PIN, **Hubungkan**.
 4. Gambar pakai pencil. Ganti Intuos/Cintiq dari tombol di atas.
 
 Tanpa app juga bisa: buka alamat `http://192.168.x.x:8787/?k=...` yang tampil di PC lewat Safari.
@@ -53,8 +61,8 @@ Pressure tergantung pencil-nya, bukan software-nya:
 - **Mirror saja**: yang tampil di iPad layar utama PC, bukan monitor kedua/extend.
 - **Stream Cintiq masih MJPEG** (latency gambar puluhan–ratusan ms tergantung Wi-Fi).
   Mode Intuos latency-nya jauh lebih kecil. H.264 hardware decode rencana berikutnya.
-- **Wireless saja**. USB butuh tunnel usbmux di app native — sekarang app-nya sudah native,
-  jadi itu tinggal langkah berikutnya kalau wireless masih kurang.
+- **Stream Cintiq USB masih JPEG per frame** (bukan H.264), jadi delay gambarnya kecil
+  tapi tidak nol. Pencil-nya yang harusnya terasa nyaris instan lewat kabel.
 - Nulis di kotak Search Windows bakal memicu panel handwriting Windows — itu fitur Windows,
   bukan TabPen. Tes gambar di Krita/Paint biar kerasa aslinya.
 

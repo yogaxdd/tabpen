@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var mode: DrawMode = .intuos
     @State private var geser = false
     @State private var fakePressure = false
+    @State private var connMode = "USB"
 
     var body: some View {
         ZStack {
@@ -38,6 +39,17 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Picker("Koneksi", selection: $connMode) {
+                    Text("USB (kabel, paling smooth)").tag("USB")
+                    Text("Wi-Fi").tag("Wi-Fi")
+                }
+                .pickerStyle(.segmented)
+
+                if connMode == "USB" {
+                    usbPanel
+                }
+
+                if connMode == "Wi-Fi" {
                 GroupBox("PC ditemukan di Wi-Fi ini") {
                     VStack(alignment: .leading, spacing: 10) {
                         if client.discovered.isEmpty {
@@ -112,6 +124,7 @@ struct ContentView: View {
                 .tint(.white)
                 .foregroundStyle(.black)
                 .disabled(effectiveIP.isEmpty || pin.count < 4 || client.connecting)
+                }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Cara pakai").fontWeight(.semibold)
@@ -126,6 +139,30 @@ struct ContentView: View {
             .padding(24)
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var usbPanel: some View {
+        GroupBox("Koneksi USB") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(client.usbArmed
+                         ? "Menunggu PC lewat kabel… colok iPad ke PC pakai kabel data, jalankan TabPen.exe di PC. PC nyambung sendiri, tanpa PIN."
+                         : "USB dimatikan dari tombol Putus.")
+                        .font(.callout)
+                }
+                Text("Kalau iPad nanya Trust This Computer, pilih Trust. Di PC, app Apple Devices / iTunes harus terinstall biar layanan USB Apple jalan.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if !client.usbArmed {
+                    Button("Sambungkan USB lagi") { client.armUSB() }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.white)
+                        .foregroundStyle(.black)
+                }
+            }
+            .padding(.vertical, 4)
         }
     }
 
@@ -157,6 +194,11 @@ struct ContentView: View {
 
                 Spacer()
 
+                Text(client.transport)
+                    .fontWeight(.bold)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(Color.white.opacity(0.12))
+                    .clipShape(Capsule())
                 hudText("Pressure", String(format: "%.2f", client.lastPressure))
                 hudText("Event", "\(client.eventsPerSec)/dtk")
                 hudText("Ping", client.pingMs.map { "\($0) ms" } ?? "-")

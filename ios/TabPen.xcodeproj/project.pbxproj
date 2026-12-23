@@ -11,6 +11,7 @@
 		BB0000000000000000000001 /* PenClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* PenClient.swift */; };
 		BB0000000000000000000002 /* CanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* CanvasView.swift */; };
 		BB0000000000000000000003 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* ContentView.swift */; };
+		BB0000000000000000000004 /* USBServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* USBServer.swift */; };
 		BB0000000000000000000065 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000065 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -20,6 +21,7 @@
 		AA0000000000000000000001 /* PenClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PenClient.swift; sourceTree = "<group>"; };
 		AA0000000000000000000002 /* CanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasView.swift; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AA0000000000000000000004 /* USBServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = USBServer.swift; sourceTree = "<group>"; };
 		AA0000000000000000000065 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000066 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -58,6 +60,7 @@
 				AA0000000000000000000001 /* PenClient.swift */,
 				AA0000000000000000000002 /* CanvasView.swift */,
 				AA0000000000000000000003 /* ContentView.swift */,
+				AA0000000000000000000004 /* USBServer.swift */,
 				AA0000000000000000000065 /* Assets.xcassets */,
 				AA0000000000000000000066 /* Info.plist */,
 			);
@@ -136,6 +139,7 @@
 				BB0000000000000000000001 /* PenClient.swift in Sources */,
 				BB0000000000000000000002 /* CanvasView.swift in Sources */,
 				BB0000000000000000000003 /* ContentView.swift in Sources */,
+				BB0000000000000000000004 /* USBServer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -176,7 +180,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TabPen/Info.plist;
@@ -185,7 +189,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yogaxdd.tabpen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -198,7 +202,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TabPen/Info.plist;
@@ -207,7 +211,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.yogaxdd.tabpen;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;

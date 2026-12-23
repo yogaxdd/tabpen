@@ -116,6 +116,15 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
     // MARK: - Stream (mode Cintiq, MJPEG)
 
     func refreshStream() {
+        if client?.transport == "USB" {
+            stopStream()
+            imageView.isHidden = mode != .cintiq
+            client?.onUSBStreamFrame = { [weak self] img in
+                self?.imageView.image = img
+            }
+            client?.sendMode(cintiq: mode == .cintiq)
+            return
+        }
         guard mode == .cintiq, let url = client?.streamURL else {
             stopStream()
             return
