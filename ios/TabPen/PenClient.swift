@@ -52,9 +52,41 @@ final class PenClient: ObservableObject {
     private var timers: [Timer] = []
     private var started = false
 
+    var streamW = 1600
+    var streamQ = 70
+    var streamFPS = 30
+
     var streamURL: URL? {
         guard connected, !token.isEmpty else { return nil }
-        return URL(string: "http://\(hostIP):\(hostPort)/stream?k=\(token)&w=1152&q=60&fps=24")
+        return URL(string: "http://\(hostIP):\(hostPort)/stream?k=\(token)&w=\(streamW)&q=\(streamQ)&fps=\(streamFPS)")
+    }
+
+    /// Shortcut keyboard ke PC. mods: bit0 Ctrl, bit1 Shift, bit2 Alt.
+    /// action: 0 tap, 1 tahan, 2 lepas.
+    func sendKey(mods: Int, vk: Int, action: Int = 0) {
+        guard connected else { return }
+        if transport == "USB" {
+            var pkt: [UInt8] = [0x4B, UInt8(mods)] // 'K'
+            pkt.appendLE(UInt16(vk))
+            pkt.append(UInt8(action))
+            usb.sendPen(payload: pkt)
+        } else {
+            var pkt: [UInt8] = [0x4B] // 'K'
+            pkt.appendLE(session)
+            pkt.append(UInt8(mods))
+            pkt.appendLE(UInt16(vk))
+            pkt.append(UInt8(action))
+            send(pkt, ip: hostIP, port: hostPort)
+        }
+    }
+
+    func sendStreamSettings() {
+        guard transport == "USB", connected else { return }
+        var pkt: [UInt8] = [0x53] // 'S'
+        pkt.appendLE(UInt16(streamW))
+        pkt.append(UInt8(streamQ))
+        pkt.append(UInt8(streamFPS))
+        usb.sendPen(payload: pkt)
     }
 
     // MARK: - Lifecycle

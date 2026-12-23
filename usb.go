@@ -139,6 +139,31 @@ func (s *server) runUSBSession(deviceID int) error {
 			if len(payload) >= 9 {
 				_ = writeFrame16(penConn, append([]byte{'O'}, payload[1:9]...))
 			}
+		case 'K': // shortcut: mods u8 + vk u16 + action u8
+			if len(payload) >= 5 {
+				mods := int(payload[1])
+				vk := int(binary.LittleEndian.Uint16(payload[2:4]))
+				action := int(payload[4])
+				if err := s.pen.Key(mods, vk, action); err != nil {
+					log.Printf("USB shortcut key gagal: %v", err)
+				}
+			}
+		case 'S': // pengaturan stream: width u16 + quality u8 + fps u8
+			if len(payload) >= 5 {
+				w := int32(binary.LittleEndian.Uint16(payload[1:3]))
+				q := int32(payload[3])
+				fps := int32(payload[4])
+				if w >= 640 && w <= 2560 {
+					s.streamW.Store(w)
+				}
+				if q >= 30 && q <= 95 {
+					s.streamQ.Store(q)
+				}
+				if fps >= 10 && fps <= 60 {
+					s.streamFPS.Store(fps)
+				}
+				log.Printf("USB: pengaturan stream %dpx q%d %dfps", s.streamW.Load(), s.streamQ.Load(), s.streamFPS.Load())
+			}
 		case 'M':
 			if len(payload) >= 2 {
 				mode.Store(int32(payload[1]))
@@ -149,7 +174,7 @@ func (s *server) runUSBSession(deviceID int) error {
 }
 
 // usbStreamWriter mengirim frame JPEG layar selama mode Cintiq aktif.
-// Target 30 fps di lebar 1600; kalau capture+encode lebih lambat,
+// Resolusi/kualitas/fps diatur dari app iPad; kalau capture+encode lebih lambat,
 // frame berikutnya langsung menyusul tanpa antrean (latency dijaga rendah).
 func (s *server) usbStreamWriter(conn net.Conn, mode *atomic.Int32, done chan struct{}) {
 	var buf bytes.Buffer
@@ -164,14 +189,14 @@ func (s *server) usbStreamWriter(conn net.Conn, mode *atomic.Int32, done chan st
 			continue
 		}
 		start := time.Now()
-		img, err := s.cap.Capture(1600)
+		img, err := s.cap.Capture(int(s.streamW.Load()))
 		if err != nil {
 			log.Printf("USB stream: capture gagal: %v", err)
 			time.Sleep(500 * time.Millisecond)
 			continue
 		}
 		buf.Reset()
-		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 70}); err != nil {
+		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: int(s.streamQ.Load())}); err != nil {
 			continue
 		}
 		hdr := make([]byte, 4)
@@ -182,7 +207,7 @@ func (s *server) usbStreamWriter(conn net.Conn, mode *atomic.Int32, done chan st
 		if _, err := conn.Write(buf.Bytes()); err != nil {
 			return
 		}
-		if wait := 33*time.Millisecond - time.Since(start); wait > 0 {
+		if wait := time.Second/time.Duration(s.streamFPS.Load()) - time.Since(start); wait > 0 {
 			time.Sleep(wait)
 		}
 	}

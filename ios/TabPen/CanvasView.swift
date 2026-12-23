@@ -11,6 +11,10 @@ struct CanvasView: UIViewRepresentable {
     var mode: DrawMode
     var geser: Bool
     var fakePressure: Bool
+    var smoothing: Double = 0.25
+    var pressureGamma: Double = 1.0
+    var rotate180: Bool = false
+    var instantTrail: Bool = true
 
     func makeUIView(context: Context) -> PenCanvasView {
         let v = PenCanvasView()
@@ -23,6 +27,10 @@ struct CanvasView: UIViewRepresentable {
         v.mode = mode
         v.geser = geser
         v.fakePressure = fakePressure
+        v.smoothing = smoothing
+        v.pressureGamma = pressureGamma
+        v.rotate180 = rotate180
+        v.instantTrail = instantTrail
         v.refreshStream()
     }
 }
@@ -34,6 +42,18 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
     var mode: DrawMode = .intuos { didSet { if oldValue != mode { setNeedsDisplay(); refreshStream() } } }
     var geser = false
     var fakePressure = false
+    var smoothing: Double = 0.25
+    var pressureGamma: Double = 1.0
+    var rotate180 = false { didSet { applyRotation() } }
+    var instantTrail = true
+
+    private let trailView = TrailView()
+    private var smoothX: Double?
+    private var smoothY: Double?
+    private var lastTrailPoint: CGPoint?
+    private var gestureStart: TimeInterval = 0
+    private var gestureMaxFingers = 0
+    private var gestureActiveFingers = 0
 
     private let imageView = UIImageView()
     private var streamTask: URLSessionDataTask?
@@ -59,6 +79,9 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
         imageView.isHidden = true
         imageView.backgroundColor = .black
         addSubview(imageView)
+        trailView.isUserInteractionEnabled = false
+        trailView.backgroundColor = .clear
+        addSubview(trailView)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) tidak dipakai") }
@@ -83,7 +106,12 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         imageView.frame = frameRect
+        trailView.frame = bounds
         setNeedsDisplay()
+    }
+
+    private func applyRotation() {
+        imageView.transform = rotate180 ? CGAffineTransform(rotationAngle: .pi) : .identity
     }
 
     override func draw(_ rect: CGRect) {
@@ -169,8 +197,21 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
     private func sample(_ touch: UITouch, phase: Int) -> PenSample {
         let loc = touch.location(in: self)
         let fr = frameRect
-        let x = fr.width > 0 ? Double((loc.x - fr.minX) / fr.width) : 0
-        let y = fr.height > 0 ? Double((loc.y - fr.minY) / fr.height) : 0
+        var x = fr.width > 0 ? Double((loc.x - fr.minX) / fr.width) : 0
+        var y = fr.height > 0 ? Double((loc.y - fr.minY) / fr.height) : 0
+        if rotate180 { x = 1 - x; y = 1 - y }
+        if touch.type == .pencil, phase == 1 || phase == 2 {
+            // Smoothing garis: campur posisi baru dengan posisi sebelumnya.
+            if phase == 1 || smoothX == nil {
+                smoothX = x; smoothY = y
+            } else {
+                let k = 1 - min(0.85, max(0, smoothing))
+                smoothX = (smoothX ?? x) + (x - (smoothX ?? x)) * k
+                smoothY = (smoothY ?? y) + (y - (smoothY ?? y)) * k
+            }
+            x = smoothX ?? x
+            y = smoothY ?? y
+        }
 
         var p: Double = 0
         if phase == 1 || phase == 2 {
@@ -199,9 +240,10 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
         let altitude = Double(touch.altitudeAngle)
         let azimuth = Double(touch.azimuthAngle(in: self))
         let mag = (Double.pi / 2 - altitude) * 180 / Double.pi
+        if p > 0 { p = pow(p, pressureGamma) }
         return PenSample(
             phase: phase,
-            x: min(1, max(0, x)), y: min(1, max(0, y)), p: p,
+            x: min(1, max(0, x)), y: min(1, max(0, y)), p: min(1, p),
             tiltX: sin(azimuth) * mag, tiltY: -cos(azimuth) * mag, btn: 0)
     }
 
@@ -210,8 +252,16 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
             if touch.type == .pencil {
                 guard pencilTouch == nil else { continue }
                 pencilTouch = touch
+                lastTrailPoint = touch.location(in: self)
                 client?.send(samples: [sample(touch, phase: geser ? 0 : 1)])
-            } else if pencilTouch == nil, fingerTouch == nil, touch.majorRadius < 45 {
+            } else if touch.majorRadius < 45 {
+                if gestureActiveFingers == 0 {
+                    gestureStart = touch.timestamp
+                    gestureMaxFingers = 0
+                }
+                gestureActiveFingers += 1
+                gestureMaxFingers = max(gestureMaxFingers, gestureActiveFingers)
+                guard pencilTouch == nil, fingerTouch == nil else { continue }
                 // Jari = geser kursor tanpa klik (pengganti hover).
                 fingerTouch = touch
                 fingerStartTime = touch.timestamp
@@ -227,6 +277,12 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
                 let coalesced = event?.coalescedTouches(for: touch) ?? [touch]
                 let samples = coalesced.map { sample($0, phase: geser ? 0 : 2) }
                 client?.send(samples: samples)
+                if instantTrail, mode == .cintiq, !geser, let last = lastTrailPoint {
+                    let loc = touch.location(in: self)
+                    let p = samples.last?.p ?? 0.5
+                    trailView.addSegment(from: last, to: loc, width: 1 + CGFloat(p) * 4)
+                    lastTrailPoint = loc
+                }
             } else if touch === fingerTouch {
                 client?.send(samples: [sample(touch, phase: 0)])
             }
@@ -239,15 +295,30 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
                 if !geser { client?.send(samples: [sample(touch, phase: 3)]) }
                 pencilTouch = nil
                 lastMovePoint = nil
-            } else if touch === fingerTouch {
-                // Tap jari cepat tanpa geser = klik.
-                let loc = touch.location(in: self)
-                let quick = touch.timestamp - fingerStartTime < 0.28 &&
-                    hypot(loc.x - fingerStartPoint.x, loc.y - fingerStartPoint.y) < 12
-                if quick {
-                    client?.send(samples: [sample(touch, phase: 1), sample(touch, phase: 3)])
+                smoothX = nil; smoothY = nil
+                lastTrailPoint = nil
+                trailView.clearAfter(delay: 0.22)
+            } else if touch.type != .pencil {
+                gestureActiveFingers = max(0, gestureActiveFingers - 1)
+                if touch === fingerTouch {
+                    // Tap jari cepat tanpa geser = klik (bukan gesture 2/3 jari).
+                    let loc = touch.location(in: self)
+                    let quick = touch.timestamp - fingerStartTime < 0.28 &&
+                        hypot(loc.x - fingerStartPoint.x, loc.y - fingerStartPoint.y) < 12
+                    if quick, gestureMaxFingers < 2 {
+                        client?.send(samples: [sample(touch, phase: 1), sample(touch, phase: 3)])
+                    }
+                    fingerTouch = nil
                 }
-                fingerTouch = nil
+                // Gesture animator: tap 2 jari = undo, tap 3 jari = redo.
+                if gestureActiveFingers == 0, touch.timestamp - gestureStart < 0.4 {
+                    if gestureMaxFingers == 2 {
+                        client?.sendKey(mods: 1, vk: 0x5A) // Ctrl+Z
+                    } else if gestureMaxFingers >= 3 {
+                        client?.sendKey(mods: 3, vk: 0x5A) // Ctrl+Shift+Z
+                    }
+                    gestureMaxFingers = 0
+                }
             }
         }
     }
@@ -261,6 +332,43 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
             } else if touch === fingerTouch {
                 fingerTouch = nil
             }
+        }
+    }
+}
+
+
+/// Jejak garis lokal yang muncul seketika di ujung pencil, biar delay
+/// stream tidak terasa. Warna abu netral, hilang sendiri sesudah stroke.
+final class TrailView: UIView {
+    private var segments: [(from: CGPoint, to: CGPoint, width: CGFloat)] = []
+    private var clearWork: DispatchWorkItem?
+
+    func addSegment(from: CGPoint, to: CGPoint, width: CGFloat) {
+        clearWork?.cancel()
+        segments.append((from, to, width))
+        if segments.count > 600 { segments.removeFirst(segments.count - 600) }
+        setNeedsDisplay()
+    }
+
+    func clearAfter(delay: TimeInterval) {
+        clearWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.segments.removeAll()
+            self?.setNeedsDisplay()
+        }
+        clearWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        ctx.setStrokeColor(UIColor(white: 0.25, alpha: 0.75).cgColor)
+        ctx.setLineCap(.round)
+        for seg in segments {
+            ctx.setLineWidth(seg.width)
+            ctx.move(to: seg.from)
+            ctx.addLine(to: seg.to)
+            ctx.strokePath()
         }
     }
 }

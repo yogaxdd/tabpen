@@ -1,11 +1,11 @@
-# TabPen v0.3.0
+# TabPen v0.4.0
 
 iPad jadi drawing tablet buat PC Windows. Dua mode dalam satu aplikasi:
 
 - **Mode Intuos** — layar iPad kosong (grid), tangan gambar di iPad, mata lihat monitor PC.
 - **Mode Cintiq** — layar PC tampil di iPad, gambar langsung di atasnya.
 
-v0.3 adalah **aplikasi native iPad** (`.ipa`, install lewat SideStore) + host `TabPen.exe` di PC,
+v0.4 adalah **aplikasi native iPad** (`.ipa`, install lewat SideStore) + host `TabPen.exe` di PC,
 dengan dua jalur koneksi:
 
 - **USB (kabel, paling smooth)** — PC nyambung ke app iPad lewat tunnel usbmux Apple,
@@ -83,3 +83,20 @@ mode apa, aplikasi gambar apa. Gejala umum:
 - App iPad: SwiftUI + UIKit di `ios/`, build unsigned IPA lewat GitHub Actions
   (`.github/workflows/build-ipa.yml`), pola sama dengan CodePad/ValoStore.
 - Repo: https://github.com/yogaxdd/tabpen
+
+## Fitur v0.4
+
+- **Pengaturan bisa diatur sendiri** (tombol slider di toolbar app): preset stream
+  Cepat/Seimbang/Tajam + slider resolusi, kualitas, FPS. Ini tradeoff delay vs tajam,
+  kamu yang pegang.
+- **Jejak instan lokal**: garis abu muncul seketika di ujung pencil di iPad, jadi delay
+  stream tidak terasa. Bisa dimatikan di pengaturan.
+- **Tombol shortcut animator** di sisi kiri: Undo, Redo, Brush (B), Eraser (E),
+  ukuran brush [ ], Save (Ctrl+S), tahan Pan (Space).
+- **Gesture**: tap 2 jari = Undo, tap 3 jari = Redo.
+- **Smoothing garis** dan **kurva pressure** bisa diatur, **putar 180°** buat kidal.
+
+Yang masih belum: layar extend/monitor kedua (butuh driver display virtual) dan
+stream H.264 hardware (encoder di host). Delay nol mutlak juga tidak ada di tablet
+gambar mana pun; target TabPen pencil lewat kabel hitungan milidetik dan gambar
+balik ke iPad sepuluhan ms.

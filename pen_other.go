@@ -29,6 +29,11 @@ func (p *stubPen) Inject(ev PenEvent, screenW, screenH int) error {
 	return nil
 }
 
+func (p *stubPen) Key(mods, vk, action int) error {
+	log.Printf("[stub key] mods=%d vk=0x%02X action=%d", mods, vk, action)
+	return nil
+}
+
 func (p *stubPen) Close() {}
 
 type stubCapture struct{}

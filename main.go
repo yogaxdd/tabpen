@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-const version = "0.3.0"
+const version = "0.4.0"
 
 //go:embed client.html
 var clientHTML string
@@ -50,6 +50,11 @@ type server struct {
 	penDowns      atomic.Int64
 	injectErrors  atomic.Int64
 	lastPressure  atomic.Int64 // milli, 0..1000
+
+	// Pengaturan stream Cintiq (diatur dari app iPad).
+	streamW   atomic.Int32
+	streamQ   atomic.Int32
+	streamFPS atomic.Int32
 }
 
 type penMessage struct {
@@ -92,6 +97,9 @@ func main() {
 	defer capturer.Close()
 
 	s := &server{token: token, pin: pin, port: *port, pen: pen, cap: capturer, start: time.Now(), sessions: map[uint32]string{}}
+	s.streamW.Store(1600)
+	s.streamQ.Store(70)
+	s.streamFPS.Store(30)
 	sw, sh := capturer.ScreenSize()
 
 	mux := http.NewServeMux()

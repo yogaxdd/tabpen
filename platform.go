@@ -21,6 +21,9 @@ type PenEvent struct {
 
 type PenBackend interface {
 	Inject(ev PenEvent, screenW, screenH int) error
+	// Key menekan virtual-key vk dengan modifier mods
+	// (bit0=Ctrl, bit1=Shift, bit2=Alt). action: 0=tap, 1=down, 2=up.
+	Key(mods, vk, action int) error
 	Close()
 }
 
