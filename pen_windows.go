@@ -299,6 +299,12 @@ type winCapture struct {
 	oldBitmap uintptr
 	w, h      int
 	buf       []byte
+
+	scaledDC     uintptr
+	scaledBitmap uintptr
+	scaledOld    uintptr
+	scaledW      int
+	scaledH      int
 }
 
 func (c *winCapture) ScreenSize() (int, int) {
@@ -340,6 +346,18 @@ func (c *winCapture) ensure(w, h int) error {
 }
 
 func (c *winCapture) releaseLocked() {
+	if c.scaledDC != 0 {
+		if c.scaledOld != 0 {
+			procSelectObject.Call(c.scaledDC, c.scaledOld)
+		}
+		procDeleteDC.Call(c.scaledDC)
+		c.scaledDC = 0
+	}
+	if c.scaledBitmap != 0 {
+		procDeleteObject.Call(c.scaledBitmap)
+		c.scaledBitmap = 0
+	}
+	c.scaledW, c.scaledH = 0, 0
 	if c.memDC != 0 {
 		if c.oldBitmap != 0 {
 			procSelectObject.Call(c.memDC, c.oldBitmap)
@@ -372,18 +390,32 @@ func (c *winCapture) Capture(maxW int) (*image.RGBA, error) {
 	if err := c.ensure(w, h); err != nil {
 		return nil, err
 	}
+	if err := c.blitLocked(w, h); err != nil {
+		return nil, err
+	}
+	img, err := c.captureRGBALocked(w, h)
+	if err != nil {
+		return nil, err
+	}
+	return resizeRGBA(img, maxW), nil
+}
 
+// blitLocked menyalin layar utama ke bitmap capture + menggambar kursor.
+func (c *winCapture) blitLocked(w, h int) error {
 	const srcCopyCaptureBlt = 0x00CC0020 | 0x40000000 // SRCCOPY | CAPTUREBLT
 	r, _, errno := procBitBlt.Call(
 		c.memDC, 0, 0, uintptr(w), uintptr(h),
 		c.screenDC, 0, 0, srcCopyCaptureBlt,
 	)
 	if r == 0 {
-		return nil, fmt.Errorf("BitBlt gagal (errno %v)", errno)
+		return fmt.Errorf("BitBlt gagal (errno %v)", errno)
 	}
-
 	c.drawCursorLocked()
+	return nil
+}
 
+// captureRGBALocked membaca bitmap capture jadi RGBA (sesudah blitLocked).
+func (c *winCapture) captureRGBALocked(w, h int) (*image.RGBA, error) {
 	bmi := bitmapInfo{Header: bitmapInfoHeader{
 		Size:     40,
 		Width:    int32(w),
@@ -400,7 +432,6 @@ func (c *winCapture) Capture(maxW int) (*image.RGBA, error) {
 	if lines == 0 {
 		return nil, fmt.Errorf("GetDIBits gagal (errno %v)", errno)
 	}
-
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	// GDI gives BGRA, Go wants RGBA.
 	for i := 0; i+3 < len(c.buf); i += 4 {
@@ -409,7 +440,7 @@ func (c *winCapture) Capture(maxW int) (*image.RGBA, error) {
 		img.Pix[i+2] = c.buf[i+0]
 		img.Pix[i+3] = 255
 	}
-	return resizeRGBA(img, maxW), nil
+	return img, nil
 }
 
 func (c *winCapture) drawCursorLocked() {

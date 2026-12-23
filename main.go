@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-const version = "0.4.0"
+const version = "0.4.1"
 
 //go:embed client.html
 var clientHTML string
@@ -323,23 +323,17 @@ func (s *server) handleStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 
 	interval := time.Second / time.Duration(fps)
-	var buf bytes.Buffer
 	for {
 		start := time.Now()
-		img, err := s.cap.Capture(maxW)
+		frame, err := s.captureJPEG(maxW, quality)
 		if err != nil {
 			log.Printf("capture layar gagal: %v", err)
 			return
 		}
-		buf.Reset()
-		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality}); err != nil {
-			log.Printf("encode jpeg gagal: %v", err)
+		if _, err := fmt.Fprintf(w, "--tabpenframe\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(frame)); err != nil {
 			return
 		}
-		if _, err := fmt.Fprintf(w, "--tabpenframe\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", buf.Len()); err != nil {
-			return
-		}
-		if _, err := w.Write(buf.Bytes()); err != nil {
+		if _, err := w.Write(frame); err != nil {
 			return
 		}
 		if _, err := io.WriteString(w, "\r\n"); err != nil {
@@ -368,6 +362,25 @@ func queryInt(r *http.Request, name string, def, lo, hi int) int {
 		return hi
 	}
 	return v
+}
+
+// captureJPEG menangkap layar jadi JPEG. Di Windows memakai encoder
+// GDI+ native yang jauh lebih cepat dari encoder Go.
+func (s *server) captureJPEG(maxW, quality int) ([]byte, error) {
+	if jc, ok := s.cap.(interface {
+		CaptureJPEG(maxW, quality int) ([]byte, error)
+	}); ok {
+		return jc.CaptureJPEG(maxW, quality)
+	}
+	img, err := s.cap.Capture(maxW)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: quality}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // injectEvent dipakai bareng jalur WebSocket (Safari) dan UDP (app native).

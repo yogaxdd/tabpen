@@ -13,10 +13,8 @@ package main
 //   iPad -> host: 'M' + mode u8 (0=Intuos, 1=Cintiq)     (stream on/off)
 
 import (
-	"bytes"
 	"encoding/binary"
 	"fmt"
-	"image/jpeg"
 	"io"
 	"log"
 	"net"
@@ -177,7 +175,6 @@ func (s *server) runUSBSession(deviceID int) error {
 // Resolusi/kualitas/fps diatur dari app iPad; kalau capture+encode lebih lambat,
 // frame berikutnya langsung menyusul tanpa antrean (latency dijaga rendah).
 func (s *server) usbStreamWriter(conn net.Conn, mode *atomic.Int32, done chan struct{}) {
-	var buf bytes.Buffer
 	for {
 		select {
 		case <-done:
@@ -189,22 +186,18 @@ func (s *server) usbStreamWriter(conn net.Conn, mode *atomic.Int32, done chan st
 			continue
 		}
 		start := time.Now()
-		img, err := s.cap.Capture(int(s.streamW.Load()))
+		frame, err := s.captureJPEG(int(s.streamW.Load()), int(s.streamQ.Load()))
 		if err != nil {
 			log.Printf("USB stream: capture gagal: %v", err)
 			time.Sleep(500 * time.Millisecond)
 			continue
 		}
-		buf.Reset()
-		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: int(s.streamQ.Load())}); err != nil {
-			continue
-		}
 		hdr := make([]byte, 4)
-		binary.LittleEndian.PutUint32(hdr, uint32(buf.Len()))
+		binary.LittleEndian.PutUint32(hdr, uint32(len(frame)))
 		if _, err := conn.Write(hdr); err != nil {
 			return
 		}
-		if _, err := conn.Write(buf.Bytes()); err != nil {
+		if _, err := conn.Write(frame); err != nil {
 			return
 		}
 		if wait := time.Second/time.Duration(s.streamFPS.Load()) - time.Since(start); wait > 0 {
