@@ -155,7 +155,7 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
             lastStreamKey = key
             streamTask?.cancel()
             streamTask = nil
-            streamURLString = nil
+            streamURLString = ""
             imageView.isHidden = mode != .cintiq
             client?.onUSBStreamFrame = { [weak self] img in
                 self?.imageView.image = img
