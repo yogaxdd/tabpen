@@ -35,7 +35,8 @@ final class PenClient: ObservableObject {
     @Published var lastPressure: Double = 0
     @Published var eventsPerSec = 0
     @Published var transport = "Wi-Fi"   // "Wi-Fi" atau "USB"
-    @Published var usbArmed = true       // false sesudah user pencet Putus di mode USB
+    @Published var usbArmed = true
+    @Published var activeApp = "" // exe aktif di PC, buat profil otomatis       // false sesudah user pencet Putus di mode USB
 
     var onUSBStreamFrame: ((UIImage) -> Void)?
     private let frameLock = NSLock()
@@ -349,6 +350,9 @@ final class PenClient: ObservableObject {
                 self?.connecting = false
                 self?.errorMessage = "PIN salah. Lihat PIN 4 digit di jendela TabPen di PC."
             }
+        case 0x41: // 'A' aplikasi aktif di PC
+            let app = String(bytes: pkt.dropFirst(), encoding: .utf8) ?? ""
+            DispatchQueue.main.async { [weak self] in self?.activeApp = app }
         case 0x4F: // 'O' pong
             let ms = Int(Date().timeIntervalSince(pingSentAt) * 1000)
             DispatchQueue.main.async { [weak self] in
@@ -382,6 +386,9 @@ final class PenClient: ObservableObject {
                 self.errorMessage = nil
                 self.lastPong = Date()
             }
+        case 0x41: // 'A' aplikasi aktif di PC
+            let app = String(bytes: pkt.dropFirst(), encoding: .utf8) ?? ""
+            DispatchQueue.main.async { [weak self] in self?.activeApp = app }
         case 0x4F: // 'O' pong
             let ms = Int(Date().timeIntervalSince(pingSentAt) * 1000)
             DispatchQueue.main.async { [weak self] in

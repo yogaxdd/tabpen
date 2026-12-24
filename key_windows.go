@@ -5,6 +5,8 @@ package main
 
 import (
 	"fmt"
+	"strings"
+	"syscall"
 	"unsafe"
 )
 
@@ -171,4 +173,44 @@ func (p *winPen) Wheel(mods, dx, dy int) error {
 		addKey(vkControl, true)
 	}
 	return sendKeys()
+}
+
+// foregroundApp mengembalikan nama exe aplikasi aktif di PC, buat profil
+// shortcut otomatis di iPad (Affinity/Krita/Photoshop/dll).
+var (
+	procGetForegroundWindow        = user32.NewProc("GetForegroundWindow")
+	procGetWindowThreadProcessId   = user32.NewProc("GetWindowThreadProcessId")
+	procOpenProcess                = kernel32.NewProc("OpenProcess")
+	procQueryFullProcessImageNameW = kernel32.NewProc("QueryFullProcessImageNameW")
+	procCloseHandle                = kernel32.NewProc("CloseHandle")
+)
+
+func foregroundApp() string {
+	hwnd, _, _ := procGetForegroundWindow.Call()
+	if hwnd == 0 {
+		return ""
+	}
+	var pid uint32
+	procGetWindowThreadProcessId.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+	if pid == 0 {
+		return ""
+	}
+	const processQueryLimitedInformation = 0x1000
+	h, _, _ := procOpenProcess.Call(processQueryLimitedInformation, 0, uintptr(pid))
+	if h == 0 {
+		return ""
+	}
+	defer procCloseHandle.Call(h)
+	buf := make([]uint16, 512)
+	size := uint32(len(buf))
+	r, _, _ := procQueryFullProcessImageNameW.Call(h, 0,
+		uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
+	if r == 0 {
+		return ""
+	}
+	path := syscall.UTF16ToString(buf[:size])
+	if i := strings.LastIndex(path, "\\"); i >= 0 {
+		path = path[i+1:]
+	}
+	return strings.ToLower(path)
 }

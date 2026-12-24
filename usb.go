@@ -8,6 +8,7 @@ package main
 // Payload kontrol/pencil:
 //   host -> iPad: 'W' + screenW u16 + screenH u16        (welcome)
 //   host -> iPad: 'O' + ts u64                           (pong)
+//   host -> iPad: 'A' + nama exe aktif                   (profil aplikasi)
 //   iPad -> host: 'P' + count u8 + count*10 byte sampel  (pencil)
 //   iPad -> host: 'I' + ts u64                           (ping)
 //   iPad -> host: 'M' + mode u8 (0=Intuos, 1=Cintiq)     (stream on/off)
@@ -19,6 +20,7 @@ import (
 	"log"
 	"net"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -114,6 +116,27 @@ func (s *server) runUSBSession(deviceID int) error {
 	defer close(done)
 	go s.usbStreamWriter(streamConn, &mode, done)
 
+	// Profil per aplikasi: kirim nama exe aktif ke iPad tiap berubah.
+	var writeMu sync.Mutex
+	go func() {
+		last := ""
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(time.Second):
+			}
+			app := foregroundApp()
+			if app != "" && app != last {
+				last = app
+				writeMu.Lock()
+				_ = writeFrame16(penConn, append([]byte{'A'}, app...))
+				writeMu.Unlock()
+				log.Printf("USB: aplikasi aktif %s", app)
+			}
+		}
+	}()
+
 	for {
 		payload, err := readFrame16(penConn)
 		if err != nil {
@@ -135,7 +158,9 @@ func (s *server) runUSBSession(deviceID int) error {
 			}
 		case 'I':
 			if len(payload) >= 9 {
+				writeMu.Lock()
 				_ = writeFrame16(penConn, append([]byte{'O'}, payload[1:9]...))
+				writeMu.Unlock()
 			}
 		case 'K': // shortcut: mods u8 + vk u16 + action u8
 			if len(payload) >= 5 {

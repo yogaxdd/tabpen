@@ -21,6 +21,14 @@ struct ContentView: View {
     @AppStorage("tabpen.rotate180") private var rotate180 = false
     @AppStorage("tabpen.shortcutSide") private var shortcutSide = "kiri"
     @AppStorage("tabpen.shortcutVisible") private var shortcutVisible = true
+    @AppStorage("tabpen.layoutProfile") private var layoutProfile = "gambar"
+    @AppStorage("tabpen.autoProfile") private var autoProfile = true
+    @AppStorage("tabpen.offsetX") private var offsetX = 0.0
+    @AppStorage("tabpen.offsetY") private var offsetY = 0.0
+    @AppStorage("tabpen.areaPercent") private var areaPercent = 100.0
+    @State private var precision = false
+    @State private var showRadial = false
+    @State private var dialZoom = false
 
     var body: some View {
         ZStack {
@@ -38,6 +46,18 @@ struct ContentView: View {
             client.start()
         }
         .sheet(isPresented: $showSettings) { settingsSheet }
+        .onChange(of: client.activeApp) { _, app in
+            guard autoProfile else { return }
+            if app.contains("affinity") || app.contains("illustrator")
+                || app.contains("inkscape") || app.contains("corel") {
+                layoutProfile = "vektor"
+            } else if app.contains("krita") || app.contains("photoshop")
+                        || app.contains("clipstudio") || app.contains("sai") {
+                layoutProfile = "gambar"
+            } else if app.contains("blender") {
+                layoutProfile = "umum"
+            }
+        }
     }
 
     // MARK: - Layar koneksi
@@ -204,6 +224,24 @@ struct ContentView: View {
                 Toggle("Pressure palsu", isOn: $fakePressure)
                     .toggleStyle(.switch)
                     .fixedSize()
+                Picker("Layout", selection: $layoutProfile) {
+                    Text("Gambar").tag("gambar")
+                    Text("Vektor").tag("vektor")
+                    Text("Umum").tag("umum")
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 230)
+                Button {
+                    precision.toggle()
+                } label: {
+                    Image(systemName: "scope")
+                        .foregroundStyle(precision ? .yellow : .white)
+                }
+                Button {
+                    showRadial = true
+                } label: {
+                    Image(systemName: "circle.grid.cross")
+                }
 
                 Spacer()
 
@@ -239,10 +277,19 @@ struct ContentView: View {
                 CanvasView(client: client, mode: mode, geser: geser,
                            fakePressure: fakePressure, smoothing: smoothing,
                            pressureGamma: gamma, rotate180: rotate180,
-                           instantTrail: instantTrail)
+                           instantTrail: instantTrail, precision: precision,
+                           offsetX: offsetX, offsetY: offsetY,
+                           areaPercent: areaPercent)
                 if shortcutVisible {
                     shortcutBar
                         .padding(shortcutSide == "kanan" ? .trailing : .leading, 6)
+                }
+                dialControl
+                    .frame(maxWidth: .infinity, maxHeight: .infinity,
+                           alignment: shortcutSide == "kanan" ? .bottomLeading : .bottomTrailing)
+                    .padding(14)
+                if showRadial {
+                    radialMenu
                 }
             }
         }
@@ -250,30 +297,57 @@ struct ContentView: View {
 
     // MARK: - Shortcut animator
 
+    struct ShortcutAction: Identifiable {
+        let id: String
+        let icon: String
+        let label: String
+        let mods: Int
+        let vk: Int
+    }
+
+    private var layoutActions: [ShortcutAction] {
+        switch layoutProfile {
+        case "vektor":
+            return [
+                .init(id: "undo", icon: "arrow.uturn.backward", label: "Undo", mods: 1, vk: 0x5A),
+                .init(id: "redo", icon: "arrow.uturn.forward", label: "Redo", mods: 3, vk: 0x5A),
+                .init(id: "move", icon: "arrow.up.and.down.and.arrow.left.and.right", label: "Move", mods: 0, vk: 0x56),
+                .init(id: "node", icon: "point.3.connected.trianglepath.dotted", label: "Node", mods: 0, vk: 0x41),
+                .init(id: "pen", icon: "pencil.tip", label: "Pen", mods: 0, vk: 0x50),
+                .init(id: "brush", icon: "paintbrush.pointed", label: "Brush", mods: 0, vk: 0x42),
+                .init(id: "fit", icon: "arrow.up.left.and.arrow.down.right", label: "Fit", mods: 1, vk: 0x30),
+                .init(id: "save", icon: "square.and.arrow.down", label: "Save", mods: 1, vk: 0x53),
+            ]
+        case "umum":
+            return [
+                .init(id: "undo", icon: "arrow.uturn.backward", label: "Undo", mods: 1, vk: 0x5A),
+                .init(id: "redo", icon: "arrow.uturn.forward", label: "Redo", mods: 3, vk: 0x5A),
+                .init(id: "copy", icon: "doc.on.doc", label: "Copy", mods: 1, vk: 0x43),
+                .init(id: "paste", icon: "doc.on.clipboard", label: "Paste", mods: 1, vk: 0x56),
+                .init(id: "fit", icon: "arrow.up.left.and.arrow.down.right", label: "Fit", mods: 1, vk: 0x30),
+                .init(id: "save", icon: "square.and.arrow.down", label: "Save", mods: 1, vk: 0x53),
+            ]
+        default: // gambar
+            return [
+                .init(id: "undo", icon: "arrow.uturn.backward", label: "Undo", mods: 1, vk: 0x5A),
+                .init(id: "redo", icon: "arrow.uturn.forward", label: "Redo", mods: 3, vk: 0x5A),
+                .init(id: "brush", icon: "paintbrush.pointed", label: "Brush", mods: 0, vk: 0x42),
+                .init(id: "eraser", icon: "eraser", label: "Eraser", mods: 0, vk: 0x45),
+                .init(id: "eyedropper", icon: "eyedropper", label: "Pipet", mods: 0, vk: 0x49),
+                .init(id: "kecil", icon: "minus.circle", label: "Kecil", mods: 0, vk: 0xDB),
+                .init(id: "besar", icon: "plus.circle", label: "Besar", mods: 0, vk: 0xDD),
+                .init(id: "save", icon: "square.and.arrow.down", label: "Save", mods: 1, vk: 0x53),
+            ]
+        }
+    }
+
     private var shortcutBar: some View {
         VStack(spacing: 8) {
-            shortcutButton("arrow.uturn.backward", label: "Undo") {
-                client.sendKey(mods: 1, vk: 0x5A)
-            }
-            shortcutButton("arrow.uturn.forward", label: "Redo") {
-                client.sendKey(mods: 3, vk: 0x5A)
-            }
-            shortcutButton("paintbrush.pointed", label: "Brush", active: activeTool == "brush") {
-                activeTool = "brush"
-                client.sendKey(mods: 0, vk: 0x42) // B
-            }
-            shortcutButton("eraser", label: "Eraser", active: activeTool == "eraser") {
-                activeTool = "eraser"
-                client.sendKey(mods: 0, vk: 0x45) // E
-            }
-            shortcutButton("minus.circle", label: "Kecil") {
-                client.sendKey(mods: 0, vk: 0xDB) // [
-            }
-            shortcutButton("plus.circle", label: "Besar") {
-                client.sendKey(mods: 0, vk: 0xDD) // ]
-            }
-            shortcutButton("square.and.arrow.down", label: "Save") {
-                client.sendKey(mods: 1, vk: 0x53) // Ctrl+S
+            ForEach(layoutActions) { a in
+                shortcutButton(a.icon, label: a.label, active: activeTool == a.id) {
+                    activeTool = a.id
+                    client.sendKey(mods: a.mods, vk: a.vk)
+                }
             }
             // Tahan = Space (pan canvas di kebanyakan app gambar).
             VStack(spacing: 2) {
@@ -300,6 +374,91 @@ struct ContentView: View {
         .padding(6)
         .background(Color.black.opacity(0.28))
         .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    // MARK: - Radial menu ala Wacom
+
+    private var radialMenu: some View {
+        ZStack {
+            Color.black.opacity(0.45)
+                .ignoresSafeArea()
+                .onTapGesture { showRadial = false }
+            ForEach(Array(layoutActions.enumerated()), id: \.element.id) { i, a in
+                let angle = Double(i) / Double(max(1, layoutActions.count)) * 2 * .pi - .pi / 2
+                Button {
+                    activeTool = a.id
+                    client.sendKey(mods: a.mods, vk: a.vk)
+                    showRadial = false
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: a.icon)
+                        Text(a.label).font(.caption2)
+                    }
+                    .frame(width: 64, height: 64)
+                    .background(Color.white.opacity(0.16))
+                    .foregroundStyle(.white)
+                    .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .offset(x: cos(angle) * 118, y: sin(angle) * 118)
+            }
+            VStack(spacing: 2) {
+                Image(systemName: "xmark")
+                Text("Tutup").font(.caption2)
+            }
+            .frame(width: 64, height: 64)
+            .background(Color.white.opacity(0.28))
+            .foregroundStyle(.white)
+            .clipShape(Circle())
+            .onTapGesture { showRadial = false }
+        }
+    }
+
+    // MARK: - Dial virtual ala touch ring XP-Pen
+
+    @State private var dialAccum: CGFloat = 0
+
+    private var dialControl: some View {
+        VStack(spacing: 2) {
+            Image(systemName: dialZoom ? "magnifyingglass" : "paintbrush.pointed")
+            Text(dialZoom ? "Zoom" : "Brush").font(.caption2)
+            Text("geser ↕").font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(width: 64, height: 64)
+        .background(Color.black.opacity(0.35))
+        .foregroundStyle(.white)
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
+        .onTapGesture { dialZoom.toggle() }
+        .gesture(
+            DragGesture(minimumDistance: 4)
+                .onChanged { v in
+                    dialAccum += v.translation.height - (dialLast ?? v.translation.height)
+                    dialLast = v.translation.height
+                    while dialAccum < -14 {
+                        dialStep(up: true)
+                        dialAccum += 14
+                    }
+                    while dialAccum > 14 {
+                        dialStep(up: false)
+                        dialAccum -= 14
+                    }
+                }
+                .onEnded { _ in
+                    dialLast = nil
+                    dialAccum = 0
+                }
+        )
+    }
+
+    @State private var dialLast: CGFloat?
+
+    private func dialStep(up: Bool) {
+        if dialZoom {
+            client.sendWheel(mods: 1, dx: 0, dy: up ? 120 : -120)
+        } else {
+            client.sendKey(mods: 0, vk: up ? 0xDD : 0xDB) // ] / [
+        }
     }
 
     @State private var spaceHeld = false
@@ -364,6 +523,37 @@ struct ContentView: View {
                     Toggle("Jejak instan lokal (anti terasa delay)", isOn: $instantTrail)
                     Toggle("Putar 180° (kidal / iPad terbalik)", isOn: $rotate180)
                 }
+                Section("Layout & profil aplikasi") {
+                    Picker("Layout shortcut", selection: $layoutProfile) {
+                        Text("Gambar").tag("gambar")
+                        Text("Vektor").tag("vektor")
+                        Text("Umum").tag("umum")
+                    }
+                    Toggle("Profil otomatis dari aplikasi aktif PC", isOn: $autoProfile)
+                    Text(client.activeApp.isEmpty
+                         ? "Aplikasi aktif PC belum terbaca (profil otomatis lewat USB)."
+                         : "Aplikasi aktif PC: \(client.activeApp)")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("Affinity/Illustrator/Inkscape otomatis layout Vektor, Krita/Photoshop/Clip Studio layout Gambar, Blender layout Umum.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("Kalibrasi & area mapping") {
+                    sliderRow("Offset X", value: $offsetX, range: -30...30, step: 1,
+                              format: "\(Int(offsetX))px")
+                    sliderRow("Offset Y", value: $offsetY, range: -30...30, step: 1,
+                              format: "\(Int(offsetY))px")
+                    sliderRow("Area aktif Intuos", value: $areaPercent, range: 50...100, step: 5,
+                              format: "\(Int(areaPercent))%")
+                    Text("Offset buat kalau ujung pencil meleset dari kursor. Area aktif memperkecil permukaan Intuos biar gerakan tangan lebih pendek. Precision mode ada di tombol scope di toolbar.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("Tes pressure") {
+                    PressurePad(gamma: gamma)
+                        .frame(height: 140)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text("Coret di kotak ini pakai pencil. Garis makin tebal pas nekan makin keras, ngikutin kurva pressure di atas.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section("Shortcut & Gesture") {
                     Toggle("Tampilkan bar shortcut", isOn: $shortcutVisible)
                     Picker("Posisi bar shortcut", selection: $shortcutSide) {
@@ -409,5 +599,82 @@ struct ContentView: View {
             Text(label).foregroundStyle(.secondary)
             Text(value).fontWeight(.semibold).monospacedDigit()
         }
+    }
+}
+
+
+// MARK: - Pressure test pad
+
+struct PressurePad: UIViewRepresentable {
+    var gamma: Double
+    func makeUIView(context: Context) -> PressurePadView {
+        let v = PressurePadView()
+        v.gamma = gamma
+        return v
+    }
+    func updateUIView(_ v: PressurePadView, context: Context) {
+        v.gamma = gamma
+    }
+}
+
+final class PressurePadView: UIView {
+    var gamma: Double = 1
+    private var segments: [(CGPoint, CGPoint, CGFloat)] = []
+    private var last: CGPoint?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(white: 0.12, alpha: 1)
+        isMultipleTouchEnabled = false
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) tidak dipakai") }
+
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        ctx.setStrokeColor(UIColor.white.cgColor)
+        ctx.setLineCap(.round)
+        for (a, b, w) in segments {
+            ctx.setLineWidth(w)
+            ctx.beginPath()
+            ctx.move(to: a)
+            ctx.addLine(to: b)
+            ctx.strokePath()
+        }
+    }
+
+    private func handle(_ touches: Set<UITouch>, ended: Bool) {
+        guard let t = touches.first else { return }
+        if ended {
+            last = nil
+            return
+        }
+        for ct in t.coalescedTouches(in: self) ?? [t] {
+            let p = ct.location(in: self)
+            var pressure = 0.5
+            if ct.type == .pencil, ct.maximumPossibleForce > 0 {
+                pressure = Double(ct.force / ct.maximumPossibleForce)
+            }
+            let w = CGFloat(1 + pow(pressure, gamma) * 14)
+            if let last {
+                segments.append((last, p, w))
+                if segments.count > 800 { segments.removeFirst(segments.count - 800) }
+            }
+            last = p
+        }
+        setNeedsDisplay()
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        last = nil
+        handle(touches, ended: false)
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        handle(touches, ended: false)
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        handle(touches, ended: true)
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        handle(touches, ended: true)
     }
 }

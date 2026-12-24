@@ -15,6 +15,10 @@ struct CanvasView: UIViewRepresentable {
     var pressureGamma: Double = 1.0
     var rotate180: Bool = false
     var instantTrail: Bool = true
+    var precision: Bool = false
+    var offsetX: Double = 0
+    var offsetY: Double = 0
+    var areaPercent: Double = 100
 
     func makeUIView(context: Context) -> PenCanvasView {
         let v = PenCanvasView()
@@ -31,6 +35,10 @@ struct CanvasView: UIViewRepresentable {
         v.pressureGamma = pressureGamma
         v.rotate180 = rotate180
         v.instantTrail = instantTrail
+        v.precision = precision
+        v.offsetX = offsetX
+        v.offsetY = offsetY
+        v.areaPercent = areaPercent
         v.refreshStream()
     }
 }
@@ -46,6 +54,28 @@ final class PenCanvasView: UIView, URLSessionDataDelegate, UIGestureRecognizerDe
     var pressureGamma: Double = 1.0
     var rotate180 = false { didSet { applyRotation() } }
     var instantTrail = true
+    var precision = false { didSet { setNeedsDisplay() } }
+    var offsetX: Double = 0
+    var offsetY: Double = 0
+    var areaPercent: Double = 100
+
+    /// Transform mapping ala driver Wacom/XP-Pen: area aktif Intuos,
+    /// precision mode (area diperkecil di tengah), kalibrasi offset.
+    private func applyMapping(_ x0: Double, _ y0: Double) -> (Double, Double) {
+        var x = x0, y = y0
+        if mode == .intuos {
+            let area = min(1, max(0.5, areaPercent / 100))
+            x = (x - (1 - area) / 2) / area
+            y = (y - (1 - area) / 2) / area
+        }
+        if precision {
+            x = 0.5 + (x - 0.5) * 0.45
+            y = 0.5 + (y - 0.5) * 0.45
+        }
+        x += offsetX / Double(max(1, client?.screenW ?? 1920))
+        y += offsetY / Double(max(1, client?.screenH ?? 1080))
+        return (x, y)
+    }
 
     private let trailView = TrailView()
     private var smoothX: Double?
@@ -241,6 +271,7 @@ final class PenCanvasView: UIView, URLSessionDataDelegate, UIGestureRecognizerDe
         var x = Double((point.x - fr.minX) / fr.width)
         var y = Double((point.y - fr.minY) / fr.height)
         if rotate180 { x = 1 - x; y = 1 - y }
+        (x, y) = applyMapping(x, y)
         client?.send(samples: [PenSample(phase: 0,
                                          x: min(1, max(0, x)), y: min(1, max(0, y)),
                                          p: 0, tiltX: 0, tiltY: 0, btn: 0)])
@@ -298,6 +329,7 @@ final class PenCanvasView: UIView, URLSessionDataDelegate, UIGestureRecognizerDe
         var x = fr.width > 0 ? Double((loc.x - fr.minX) / fr.width) : 0
         var y = fr.height > 0 ? Double((loc.y - fr.minY) / fr.height) : 0
         if rotate180 { x = 1 - x; y = 1 - y }
+        (x, y) = applyMapping(x, y)
         if touch.type == .pencil, phase == 1 || phase == 2 {
             // Smoothing garis: campur posisi baru dengan posisi sebelumnya.
             if phase == 1 || smoothX == nil {

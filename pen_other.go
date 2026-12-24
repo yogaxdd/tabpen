@@ -73,3 +73,5 @@ func newPlatform() (PenBackend, Capturer, error) {
 	log.Printf("PERINGATAN: ini build non-Windows, pen cuma di-log dan layar adalah pola tes.")
 	return &stubPen{}, &stubCapture{}, nil
 }
+
+func foregroundApp() string { return "" }
