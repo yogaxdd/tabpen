@@ -209,19 +209,19 @@ struct ContentView: View {
 
     private var canvasScreen: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 Picker("Mode", selection: $mode) {
                     ForEach(DrawMode.allCases, id: \.self) { m in
                         Text(m.rawValue).tag(m)
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 190)
+                .frame(width: 168)
 
                 Toggle("Geser", isOn: $geser)
                     .toggleStyle(.switch)
                     .fixedSize()
-                Toggle("Pressure palsu", isOn: $fakePressure)
+                Toggle("Palsu", isOn: $fakePressure)
                     .toggleStyle(.switch)
                     .fixedSize()
                 Picker("Layout", selection: $layoutProfile) {
@@ -230,7 +230,7 @@ struct ContentView: View {
                     Text("Umum").tag("umum")
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 230)
+                .frame(width: 204)
                 Button {
                     precision.toggle()
                 } label: {
@@ -247,12 +247,15 @@ struct ContentView: View {
 
                 Text(client.transport)
                     .fontWeight(.bold)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Color.white.opacity(0.12))
                     .clipShape(Capsule())
-                hudText("Pressure", String(format: "%.2f", client.lastPressure))
-                hudText("Event", "\(client.eventsPerSec)/dtk")
-                hudText("Ping", client.pingMs.map { "\($0) ms" } ?? "-")
+                hudText("gauge.with.dots.needle.33percent",
+                        String(format: "%.2f", client.lastPressure))
+                hudText("waveform.path.ecg", "\(client.eventsPerSec)/dtk")
+                hudText("timer", client.pingMs.map { "\($0) ms" } ?? "-")
 
                 Button {
                     shortcutVisible.toggle()
@@ -267,6 +270,8 @@ struct ContentView: View {
                 Button("Putus", role: .destructive) {
                     client.disconnect()
                 }
+                .lineLimit(1)
+                .fixedSize()
             }
             .font(.callout)
             .padding(.horizontal, 14)
@@ -594,11 +599,13 @@ struct ContentView: View {
         }
     }
 
-    private func hudText(_ label: String, _ value: String) -> some View {
+    private func hudText(_ icon: String, _ value: String) -> some View {
         HStack(spacing: 4) {
-            Text(label).foregroundStyle(.secondary)
+            Image(systemName: icon).foregroundStyle(.secondary)
             Text(value).fontWeight(.semibold).monospacedDigit()
         }
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
