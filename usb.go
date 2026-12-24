@@ -146,6 +146,15 @@ func (s *server) runUSBSession(deviceID int) error {
 					log.Printf("USB shortcut key gagal: %v", err)
 				}
 			}
+		case 'W': // wheel: mods u8 + dx i16 + dy i16
+			if len(payload) >= 6 {
+				mods := int(payload[1])
+				dx := int(int16(binary.LittleEndian.Uint16(payload[2:4])))
+				dy := int(int16(binary.LittleEndian.Uint16(payload[4:6])))
+				if err := s.pen.Wheel(mods, dx, dy); err != nil {
+					log.Printf("USB wheel gagal: %v", err)
+				}
+			}
 		case 'S': // pengaturan stream: width u16 + quality u8 + fps u8
 			if len(payload) >= 5 {
 				w := int32(binary.LittleEndian.Uint16(payload[1:3]))

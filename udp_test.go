@@ -12,6 +12,7 @@ func (f *fakePen) Inject(ev PenEvent, w, h int) error {
 	return nil
 }
 func (f *fakePen) Key(mods, vk, action int) error { return nil }
+func (f *fakePen) Wheel(mods, dx, dy int) error   { return nil }
 func (f *fakePen) Close()                         {}
 
 func TestUDPProtocol(t *testing.T) {

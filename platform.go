@@ -24,6 +24,9 @@ type PenBackend interface {
 	// Key menekan virtual-key vk dengan modifier mods
 	// (bit0=Ctrl, bit1=Shift, bit2=Alt). action: 0=tap, 1=down, 2=up.
 	Key(mods, vk, action int) error
+	// Wheel mengirim scroll mouse: dy vertikal, dx horizontal,
+	// mods bit0=Ctrl (zoom), bit1=Shift.
+	Wheel(mods, dx, dy int) error
 	Close()
 }
 

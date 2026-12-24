@@ -34,6 +34,11 @@ func (p *stubPen) Key(mods, vk, action int) error {
 	return nil
 }
 
+func (p *stubPen) Wheel(mods, dx, dy int) error {
+	log.Printf("[stub wheel] mods=%d dx=%d dy=%d", mods, dx, dy)
+	return nil
+}
+
 func (p *stubPen) Close() {}
 
 type stubCapture struct{}

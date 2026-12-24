@@ -19,6 +19,8 @@ struct ContentView: View {
     @AppStorage("tabpen.gamma") private var gamma = 1.0
     @AppStorage("tabpen.instantTrail") private var instantTrail = true
     @AppStorage("tabpen.rotate180") private var rotate180 = false
+    @AppStorage("tabpen.shortcutSide") private var shortcutSide = "kiri"
+    @AppStorage("tabpen.shortcutVisible") private var shortcutVisible = true
 
     var body: some View {
         ZStack {
@@ -215,6 +217,11 @@ struct ContentView: View {
                 hudText("Ping", client.pingMs.map { "\($0) ms" } ?? "-")
 
                 Button {
+                    shortcutVisible.toggle()
+                } label: {
+                    Image(systemName: shortcutVisible ? "sidebar.left" : "sidebar.squares.left")
+                }
+                Button {
                     showSettings = true
                 } label: {
                     Image(systemName: "slider.horizontal.3")
@@ -228,13 +235,15 @@ struct ContentView: View {
             .padding(.vertical, 8)
             .background(Color(red: 0.09, green: 0.09, blue: 0.11))
 
-            ZStack(alignment: .leading) {
+            ZStack(alignment: shortcutSide == "kanan" ? .trailing : .leading) {
                 CanvasView(client: client, mode: mode, geser: geser,
                            fakePressure: fakePressure, smoothing: smoothing,
                            pressureGamma: gamma, rotate180: rotate180,
                            instantTrail: instantTrail)
-                shortcutBar
-                    .padding(.leading, 10)
+                if shortcutVisible {
+                    shortcutBar
+                        .padding(shortcutSide == "kanan" ? .trailing : .leading, 6)
+                }
             }
         }
     }
@@ -271,7 +280,7 @@ struct ContentView: View {
                 Image(systemName: "hand.draw")
                 Text("Pan").font(.caption2)
             }
-            .frame(width: 54, height: 54)
+            .frame(width: 46, height: 48)
             .background(Color.white.opacity(0.10))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .gesture(
@@ -288,8 +297,8 @@ struct ContentView: View {
                     }
             )
         }
-        .padding(8)
-        .background(Color.black.opacity(0.35))
+        .padding(6)
+        .background(Color.black.opacity(0.28))
         .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
@@ -302,7 +311,7 @@ struct ContentView: View {
                 Image(systemName: icon)
                 Text(label).font(.caption2)
             }
-            .frame(width: 54, height: 54)
+            .frame(width: 46, height: 48)
             .background(active ? Color.white.opacity(0.28) : Color.white.opacity(0.10))
             .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -355,8 +364,13 @@ struct ContentView: View {
                     Toggle("Jejak instan lokal (anti terasa delay)", isOn: $instantTrail)
                     Toggle("Putar 180° (kidal / iPad terbalik)", isOn: $rotate180)
                 }
-                Section("Gesture") {
-                    Text("Tap 2 jari = Undo, tap 3 jari = Redo. Drag jari = geser kursor, tap jari = klik.")
+                Section("Shortcut & Gesture") {
+                    Toggle("Tampilkan bar shortcut", isOn: $shortcutVisible)
+                    Picker("Posisi bar shortcut", selection: $shortcutSide) {
+                        Text("Kiri").tag("kiri")
+                        Text("Kanan").tag("kanan")
+                    }
+                    Text("Cubit 2 jari = zoom in/out, geser 2 jari = pan canvas. Tap 2 jari = Undo, tap 3 jari = Redo. Drag 1 jari = geser kursor, tap 1 jari = klik.")
                         .font(.callout)
                 }
             }

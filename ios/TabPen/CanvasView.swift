@@ -37,7 +37,7 @@ struct CanvasView: UIViewRepresentable {
 
 /// Area gambar: tangkap pencil mentah dari iOS (coalesced touches),
 /// jari dipakai geser kursor tanpa klik (pengganti hover).
-final class PenCanvasView: UIView, URLSessionDataDelegate {
+final class PenCanvasView: UIView, URLSessionDataDelegate, UIGestureRecognizerDelegate {
     var client: PenClient?
     var mode: DrawMode = .intuos { didSet { if oldValue != mode { setNeedsDisplay(); refreshStream() } } }
     var geser = false
@@ -81,6 +81,15 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
         imageView.isHidden = true
         imageView.backgroundColor = .black
         addSubview(imageView)
+        // Cubit dua jari = zoom, geser dua jari = pan canvas.
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+        pinch.delegate = self
+        addGestureRecognizer(pinch)
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleTwoFingerPan(_:)))
+        pan.minimumNumberOfTouches = 2
+        pan.maximumNumberOfTouches = 2
+        pan.delegate = self
+        addGestureRecognizer(pan)
         trailView.isUserInteractionEnabled = false
         trailView.backgroundColor = .clear
         addSubview(trailView)
@@ -211,6 +220,73 @@ final class PenCanvasView: UIView, URLSessionDataDelegate {
                     if let img { self.imageView.image = img }
                 }
             }
+        }
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
+    // MARK: - Gesture zoom & pan
+
+    private var pinchAccum: CGFloat = 1
+    private var lastPinchScale: CGFloat = 1
+    private var lastPanTranslation: CGPoint = .zero
+    private var pinchActive = false
+
+    private func sendHover(at point: CGPoint) {
+        let fr = frameRect
+        guard fr.width > 0, fr.height > 0 else { return }
+        var x = Double((point.x - fr.minX) / fr.width)
+        var y = Double((point.y - fr.minY) / fr.height)
+        if rotate180 { x = 1 - x; y = 1 - y }
+        client?.send(samples: [PenSample(phase: 0,
+                                         x: min(1, max(0, x)), y: min(1, max(0, y)),
+                                         p: 0, tiltX: 0, tiltY: 0, btn: 0)])
+    }
+
+    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
+        switch g.state {
+        case .began:
+            pinchActive = true
+            pinchAccum = 1
+            lastPinchScale = 1
+            sendHover(at: g.location(in: self))
+        case .changed:
+            pinchAccum *= g.scale / lastPinchScale
+            lastPinchScale = g.scale
+            while pinchAccum > 1.07 {
+                client?.sendWheel(mods: 1, dx: 0, dy: 120) // Ctrl+scroll atas = zoom in
+                pinchAccum /= 1.07
+            }
+            while pinchAccum < 0.93 {
+                client?.sendWheel(mods: 1, dx: 0, dy: -120)
+                pinchAccum /= 0.93
+            }
+        case .ended, .cancelled, .failed:
+            pinchActive = false
+        default:
+            break
+        }
+    }
+
+    @objc private func handleTwoFingerPan(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began:
+            lastPanTranslation = .zero
+            sendHover(at: g.location(in: self))
+        case .changed:
+            let t = g.translation(in: self)
+            let dx = t.x - lastPanTranslation.x
+            let dy = t.y - lastPanTranslation.y
+            lastPanTranslation = t
+            // Saat lagi cubit, pan diabaikan biar zoom-nya tidak goyang.
+            guard !pinchActive else { return }
+            // Konten mengikuti jari, seperti trackpad.
+            client?.sendWheel(mods: 0, dx: Int(-dx * 3), dy: Int(dy * 3))
+        default:
+            break
         }
     }
 

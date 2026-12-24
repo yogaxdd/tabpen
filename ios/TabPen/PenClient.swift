@@ -96,6 +96,24 @@ final class PenClient: ObservableObject {
         }
     }
 
+    /// Scroll mouse ke PC. mods bit0 = Ctrl (zoom), bit1 = Shift.
+    func sendWheel(mods: Int, dx: Int, dy: Int) {
+        guard connected else { return }
+        if transport == "USB" {
+            var pkt: [UInt8] = [0x57, UInt8(mods)] // 'W'
+            pkt.appendLE(UInt16(bitPattern: Int16(clamping: dx)))
+            pkt.appendLE(UInt16(bitPattern: Int16(clamping: dy)))
+            usb.sendPen(payload: pkt)
+        } else {
+            var pkt: [UInt8] = [0x57] // 'W'
+            pkt.appendLE(session)
+            pkt.append(UInt8(mods))
+            pkt.appendLE(UInt16(bitPattern: Int16(clamping: dx)))
+            pkt.appendLE(UInt16(bitPattern: Int16(clamping: dy)))
+            send(pkt, ip: hostIP, port: hostPort)
+        }
+    }
+
     func sendStreamSettings() {
         guard transport == "USB", connected else { return }
         var pkt: [UInt8] = [0x53] // 'S'
