@@ -642,13 +642,13 @@ final class PressurePadView: UIView {
         }
     }
 
-    private func handle(_ touches: Set<UITouch>, ended: Bool) {
+    private func handle(_ touches: Set<UITouch>, event: UIEvent?, ended: Bool) {
         guard let t = touches.first else { return }
         if ended {
             last = nil
             return
         }
-        for ct in t.coalescedTouches(in: self) ?? [t] {
+        for ct in event?.coalescedTouches(for: t) ?? [t] {
             let p = ct.location(in: self)
             var pressure = 0.5
             if ct.type == .pencil, ct.maximumPossibleForce > 0 {
@@ -666,15 +666,15 @@ final class PressurePadView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         last = nil
-        handle(touches, ended: false)
+        handle(touches, event: event, ended: false)
     }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handle(touches, ended: false)
+        handle(touches, event: event, ended: false)
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handle(touches, ended: true)
+        handle(touches, event: event, ended: true)
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        handle(touches, ended: true)
+        handle(touches, event: event, ended: true)
     }
 }
