@@ -354,27 +354,23 @@ struct ContentView: View {
                     client.sendKey(mods: a.mods, vk: a.vk)
                 }
             }
-            // Tahan = Space (pan canvas di kebanyakan app gambar).
-            VStack(spacing: 2) {
-                Image(systemName: "hand.draw")
-                Text("Pan").font(.caption2)
+            // Pan = toggle Space: tap nyala, drag pencil geser canvas,
+            // tap lagi mati. (Tahan sambil gambar susah, jadi toggle.)
+            Button {
+                spaceHeld.toggle()
+                client.sendKey(mods: 0, vk: 0x20, action: spaceHeld ? 1 : 2)
+            } label: {
+                VStack(spacing: 2) {
+                    Image(systemName: "hand.draw")
+                    Text("Pan").font(.caption2)
+                }
+                .frame(width: 46, height: 48)
+                .background(spaceHeld ? Color.yellow.opacity(0.45)
+                                      : Color.white.opacity(0.10))
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .frame(width: 46, height: 48)
-            .background(Color.white.opacity(0.10))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { _ in
-                        if !spaceHeld {
-                            spaceHeld = true
-                            client.sendKey(mods: 0, vk: 0x20, action: 1)
-                        }
-                    }
-                    .onEnded { _ in
-                        spaceHeld = false
-                        client.sendKey(mods: 0, vk: 0x20, action: 2)
-                    }
-            )
+            .buttonStyle(.plain)
         }
         .padding(6)
         .background(Color.black.opacity(0.28))
