@@ -1,102 +1,131 @@
-# TabPen v0.4.0
+# TabPen
 
-iPad jadi drawing tablet buat PC Windows. Dua mode dalam satu aplikasi:
+**iPad jadi pen display dan graphics tablet buat PC Windows** — alternatif Wacom
+Cintiq/Intuos dan XP-Pen, dibuat sendiri. Dua mode dalam satu aplikasi:
 
-- **Mode Intuos** — layar iPad kosong (grid), tangan gambar di iPad, mata lihat monitor PC.
 - **Mode Cintiq** — layar PC tampil di iPad, gambar langsung di atasnya.
+- **Mode Intuos** — layar iPad kosong, tangan gambar di iPad, mata lihat monitor PC.
 
-v0.4 adalah **aplikasi native iPad** (`.ipa`, install lewat SideStore) + host `TabPen.exe` di PC,
-dengan dua jalur koneksi:
+TabPen terdiri dari **aplikasi native iPad** (`.ipa`, install lewat SideStore) +
+host `TabPen.exe` di PC (Go, satu file, tanpa install), dengan dua jalur koneksi:
 
-- **USB (kabel, paling smooth)** — PC nyambung ke app iPad lewat tunnel usbmux Apple,
-  data pencil dan stream layar jalan di kabel, tanpa Wi-Fi dan tanpa PIN.
-- **Wi-Fi** — discovery otomatis + PIN, data pencil lewat UDP biner.
+- **USB (kabel, paling smooth)** — PC nyambung ke app iPad lewat tunnel usbmux
+  Apple, data pencil dan stream layar jalan di kabel, tanpa Wi-Fi dan tanpa PIN.
+  Teruji ping **2 ms** di iPad A16 + Lenovo LOQ.
+- **Wi-Fi** — discovery otomatis + PIN 4 digit, data pencil lewat UDP biner.
 
-Jalur Safari masih ada sebagai cadangan tanpa install.
+Jalur Safari juga masih ada sebagai cadangan tanpa install apa pun di iPad.
+
+## Fitur
+
+### Menggambar
+- Pen dikirim sebagai **Windows Ink** (synthetic pen injection), lengkap dengan
+  pressure dan tilt kalau pencil-nya mendukung.
+- **Jejak instan lokal** — garis muncul seketika di ujung pencil mode Cintiq
+  biar tidak terasa delay, hilang sendiri sesudah stroke selesai.
+- **Smoothing garis** dan **kurva pressure** yang bisa diatur, plus
+  **pressure test pad** di pengaturan.
+- **Pressure palsu** dari kecepatan gerakan buat pencil tanpa pressure.
+- Stream layar Cintiq bisa diatur sendiri: preset Cepat/Seimbang/Tajam atau
+  slider resolusi, kualitas, dan FPS (tradeoff delay vs tajam). Encoder JPEG
+  native GDI+ di host, fallback otomatis ke encoder Go.
+
+### Kontrol ala Wacom / XP-Pen
+- **Layout shortcut Gambar / Vektor / Umum** — set tombolnya beda per jenis
+  kerja. Vektor: Move, Node, Pen, Brush, Fit, Save. Gambar: Brush, Eraser,
+  Pipet, brush kecil/besar, Undo/Redo, Save.
+- **Profil otomatis per aplikasi** — host membaca aplikasi aktif di PC lewat
+  USB; Affinity/Illustrator/Inkscape otomatis layout Vektor,
+  Krita/Photoshop/Clip Studio layout Gambar, Blender layout Umum.
+- **Radial menu** 8 aksi ngikutin layout aktif.
+- **Dial virtual** di pojok layar buat brush size, tap buat ganti jadi zoom.
+- **Bar shortcut** bisa disembunyikan dan dipindah kiri/kanan.
+- **Precision mode** — area gambar diperkecil di tengah biar node/detail kecil
+  gampang kena.
+- **Kalibrasi offset** X/Y dan **area aktif Intuos** yang bisa diatur.
+- **Pan** toggle Space: tap nyala, drag pencil geser canvas, tap lagi mati.
+- Putar 180° buat kidal / iPad terbalik.
+
+### Gesture
+- **Cubit 2 jari** = zoom in/out di titik cubitan (Ctrl+scroll).
+- **Geser 2 jari** = pan canvas, konten mengikuti jari.
+- **Tap 2 jari** = Undo, **tap 3 jari** = Redo.
+- **Drag 1 jari** = geser kursor tanpa klik, **tap 1 jari** = klik
+  (pengganti hover, lihat di bawah).
 
 ## Cara pakai
 
 1. Di PC: jalankan `TabPen.exe`.
-   - "Windows protected your PC" → **More info → Run anyway** (exe buatan sendiri, belum ditandatangani).
+   - "Windows protected your PC" → **More info → Run anyway**
+     (exe buatan sendiri, belum ditandatangani publisher).
    - Windows Firewall → **Allow / Izinkan** (Private network).
-   - Jendela TabPen menampilkan **PIN 4 digit** buat app iPad.
-2. Di iPad: install `TabPen-unsigned.ipa` lewat **SideStore** (sama kayak CodePad/ValoStore,
-   refresh 7 hari berlaku). Pertama kali buka, iOS nanya izin **Local Network → Allow**.
-3. **USB**: colok iPad ke PC pakai kabel data, buka app TabPen (mode USB), PC nyambung
-   sendiri. Kalau iPad nanya Trust This Computer, pilih Trust. Di PC, app Apple Devices
-   (atau iTunes) harus terinstall biar layanan USB Apple jalan.
-   **Wi-Fi**: app otomatis nemu PC di Wi-Fi yang sama, pilih PC-nya, masukin PIN, **Hubungkan**.
+   - Jendela TabPen menampilkan **PIN 4 digit** buat jalur Wi-Fi.
+2. Di iPad: install `TabPen-unsigned.ipa` lewat **SideStore**
+   (akun Apple gratis: maks 3 app aktif, refresh 7 hari).
+   Pertama kali buka, iOS nanya izin **Local Network → Allow**.
+3. **USB**: colok iPad ke PC pakai kabel data, buka app TabPen (mode USB
+   default), PC nyambung sendiri tanpa PIN. Kalau iPad nanya
+   Trust This Computer, pilih Trust. Di PC, app **Apple Devices** (atau
+   iTunes) harus terinstall biar layanan USB Apple jalan.
+   **Wi-Fi**: app otomatis menemukan PC di Wi-Fi yang sama, pilih PC-nya,
+   masukkan PIN, **Hubungkan**.
 4. Gambar pakai pencil. Ganti Intuos/Cintiq dari tombol di atas.
 
-Tanpa app juga bisa: buka alamat `http://192.168.x.x:8787/?k=...` yang tampil di PC lewat Safari.
-
-## Kursor tanpa klik (pengganti hover)
-
-iPad A16 + pencil-nya **tidak punya hover** — pencil baru terdeteksi saat menyentuh layar,
-jadi sentuh = klik, tidak bisa melayang kayak Wacom. Itu batas hardware, bukan bug.
-Penggantinya di TabPen:
-
-- **Drag jari** di area gambar = kursor bergerak tanpa klik. **Tap jari** = klik.
-- Toggle **Geser** = pencil cuma mindahin kursor, tidak klik/gambar. Matikan buat gambar lagi.
+Tanpa app juga bisa: buka alamat `http://192.168.x.x:8787/?k=...` yang tampil
+di jendela host lewat Safari iPad.
 
 ## Setting aplikasi gambar (biar pressure kebaca)
 
 TabPen mengirim pen sebagai **Windows Ink**:
 
-- **Krita**: Settings → Configure Krita → Tablet → **Windows 8+ Pointer Input (Windows Ink)**, restart Krita.
+- **Krita**: Settings → Configure Krita → Tablet →
+  **Windows 8+ Pointer Input (Windows Ink)**, restart Krita.
 - **Clip Studio Paint**: Preferences → Tablet → **Tablet PC**.
 - **Photoshop** versi baru: default sudah Windows Ink.
+- **Affinity**: langsung jalan, teruji buat kerja vector dan pixel.
+
+## Kursor tanpa klik (pengganti hover)
+
+iPad A16 + pencil-nya **tidak punya hover** — pencil baru terdeteksi saat
+menyentuh layar, jadi sentuh = klik, tidak bisa melayang kayak Wacom.
+Itu batas hardware, bukan bug. Penggantinya di TabPen:
+
+- **Drag jari** di area gambar = kursor bergerak tanpa klik. **Tap jari** = klik.
+- Toggle **Geser** = pencil cuma memindahkan kursor, tidak klik/gambar.
+  Matikan buat gambar lagi.
 
 ## Soal pressure
 
 Pressure tergantung pencil-nya, bukan software-nya:
 
-- Apple Pencil gen 1 (adapter di iPad A16): pressure asli.
+- Apple Pencil gen 1 (pakai adapter di iPad A16): pressure asli.
 - Apple Pencil USB-C / stylus murah: tidak ada pressure, garis rata.
-  Toggle **Pressure palsu** mengakali dari kecepatan gerakan.
-- Angka **Pressure** di HUD harus berubah saat menekan. Diam di 0.50 = pencil tidak kirim pressure.
+  Toggle **Palsu** (pressure palsu) mengakali dari kecepatan gerakan.
+- Angka pressure di HUD harus berubah saat menekan.
 
 ## Batasan yang masih ada
 
-- **Mirror saja**: yang tampil di iPad layar utama PC, bukan monitor kedua/extend.
-- **Stream Cintiq masih MJPEG** (latency gambar puluhan–ratusan ms tergantung Wi-Fi).
-  Mode Intuos latency-nya jauh lebih kecil. H.264 hardware decode rencana berikutnya.
-- **Stream Cintiq USB masih JPEG per frame** (bukan H.264), jadi delay gambarnya kecil
-  tapi tidak nol. Pencil-nya yang harusnya terasa nyaris instan lewat kabel.
-- Nulis di kotak Search Windows bakal memicu panel handwriting Windows — itu fitur Windows,
-  bukan TabPen. Tes gambar di Krita/Paint biar kerasa aslinya.
+- Mirror layar utama saja; belum monitor kedua/extend
+  (itu butuh virtual display driver terpisah).
+- Stream Cintiq masih JPEG per frame, belum H.264 hardware.
+  Delay nol mutlak tidak ada, termasuk di Wacom asli; lewat kabel pencil-nya
+  milidetik, gambar layar balik ke iPad tetap puluhan ms.
+- Multi-monitor belum dibuat.
+- Tombol fisik pencil, hover, dan eraser ujung belakang tidak bisa
+  dimiripin — itu hardware.
+- Host belum ditandatangani publisher; SmartScreen bisa muncul.
+- PIN Wi-Fi berubah tiap host restart kecuali flag `-pin`.
+- Free Apple ID/SideStore: 3 app aktif dan refresh 7 hari.
 
-## Kalau bermasalah
+## Build sendiri
 
-Kirim: file `tabpen.log` (sebelah exe), screenshot HUD app (Pressure/Event/Ping),
-mode apa, aplikasi gambar apa. Gejala umum:
+- Host: Go, `go build` biasa; cross-compile Windows:
+  `GOOS=windows GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o TabPen.exe .`
+- App iPad: SwiftUI + UIKit, bundle `com.yogaxdd.tabpen`, target iOS 17+.
+  IPA unsigned dibangun otomatis oleh GitHub Actions tiap push
+  (`.github/workflows/`), atau Codemagic (`codemagic.yaml`) sebagai cadangan.
+  Install hasilnya lewat SideStore.
 
-- **PC tidak ditemukan**: Wi-Fi beda, firewall belum Allow, atau izin Local Network ditolak
-  (Settings iPad → TabPen → Local Network). Bisa juga ketik IP PC manual di app.
-- **PIN salah**: PIN berubah tiap TabPen.exe dijalankan ulang, lihat yang terbaru di jendela PC.
-- **Kursor jalan tapi garis tidak keluar**: setting tablet aplikasi gambar belum Windows Ink.
+## Lisensi
 
-## Source
-
-- Host PC: Go murni tanpa dependency (`main.go`, `udp.go`, `ws.go`, `pen_windows.go`, `client.html`).
-  Build ulang: install Go, jalankan `build.bat`. Tes protokol: `go test ./...`.
-- App iPad: SwiftUI + UIKit di `ios/`, build unsigned IPA lewat GitHub Actions
-  (`.github/workflows/build-ipa.yml`), pola sama dengan CodePad/ValoStore.
-- Repo: https://github.com/yogaxdd/tabpen
-
-## Fitur v0.4
-
-- **Pengaturan bisa diatur sendiri** (tombol slider di toolbar app): preset stream
-  Cepat/Seimbang/Tajam + slider resolusi, kualitas, FPS. Ini tradeoff delay vs tajam,
-  kamu yang pegang.
-- **Jejak instan lokal**: garis abu muncul seketika di ujung pencil di iPad, jadi delay
-  stream tidak terasa. Bisa dimatikan di pengaturan.
-- **Tombol shortcut animator** di sisi kiri: Undo, Redo, Brush (B), Eraser (E),
-  ukuran brush [ ], Save (Ctrl+S), tahan Pan (Space).
-- **Gesture**: tap 2 jari = Undo, tap 3 jari = Redo.
-- **Smoothing garis** dan **kurva pressure** bisa diatur, **putar 180°** buat kidal.
-
-Yang masih belum: layar extend/monitor kedua (butuh driver display virtual) dan
-stream H.264 hardware (encoder di host). Delay nol mutlak juga tidak ada di tablet
-gambar mana pun; target TabPen pencil lewat kabel hitungan milidetik dan gambar
-balik ke iPad sepuluhan ms.
+Proyek pribadi buat belajar dan dipakai sendiri. Silakan fork dan utak-atik.
