@@ -1,5 +1,7 @@
 # TabPen
 
+[🇮🇩 Bahasa Indonesia](README.md) · [🇬🇧 English](README.en.md)
+
 **iPad jadi pen display dan graphics tablet buat PC Windows** — alternatif Wacom
 Cintiq/Intuos dan XP-Pen, dibuat sendiri. Dua mode dalam satu aplikasi:
 
